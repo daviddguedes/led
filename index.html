@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Painel LED</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="setup">
+    <h1><span class="dots">●</span> Painel LED</h1>
+
+    <label class="field">
+      <span>Texto</span>
+      <textarea id="text" rows="2" maxlength="300" placeholder="Escreva a sua mensagem…">OLÁ MUNDO! 👋</textarea>
+    </label>
+
+    <label class="field">
+      <span>Velocidade <output id="speedOut"></output></span>
+      <input id="speed" type="range" min="1" max="10" step="1" value="5">
+    </label>
+
+    <label class="field">
+      <span>Tamanho da fonte <output id="sizeOut"></output></span>
+      <input id="size" type="range" min="1" max="10" step="1" value="7">
+    </label>
+
+    <div class="field">
+      <span>Cor</span>
+      <div id="colors" class="colors" role="radiogroup" aria-label="Cor">
+        <button type="button" data-color="#ff2a1a" style="--c:#ff2a1a" aria-label="Vermelho"></button>
+        <button type="button" data-color="#ffb000" style="--c:#ffb000" aria-label="Âmbar"></button>
+        <button type="button" data-color="#2bff4a" style="--c:#2bff4a" aria-label="Verde"></button>
+        <button type="button" data-color="#20c8ff" style="--c:#20c8ff" aria-label="Azul"></button>
+        <button type="button" data-color="#ff3fd2" style="--c:#ff3fd2" aria-label="Rosa"></button>
+        <button type="button" data-color="#ffffff" style="--c:#ffffff" aria-label="Branco"></button>
+        <button type="button" data-color="rainbow" class="rainbow" aria-label="Arco-íris"></button>
+      </div>
+    </div>
+
+    <canvas id="preview" aria-label="Pré-visualização"></canvas>
+
+    <button id="go" class="go" type="button">▶ Mostrar no ecrã</button>
+    <p class="hint">Toque no painel para voltar.</p>
+  </main>
+
+  <div id="stage" hidden>
+    <canvas id="panel"></canvas>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
