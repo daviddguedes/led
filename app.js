@@ -1,7 +1,10 @@
 'use strict';
 /* Painel LED — escreve um texto e mostra-o como um painel de LEDs a correr em loop. */
 
-const TEXT_ROWS = 16;          // altura do texto, em LEDs
+const CAP_ROWS = 15;           // altura das maiúsculas, em LEDs
+const TOP_ROWS = 4;            // espaço para acentos (Á, Ê…)
+const BOTTOM_ROWS = 4;         // espaço para Ç, g, j, p, q, y
+const TEXT_ROWS = TOP_ROWS + CAP_ROWS + BOTTOM_ROWS;
 const STORE_KEY = 'led-panel-settings';
 const RAINBOW_STEPS = 36;
 
@@ -30,23 +33,22 @@ const textCanvas = document.createElement('canvas');
 const textCtx = textCanvas.getContext('2d', { willReadFrequently: true });
 
 function buildBitmap(text) {
-  const SCALE = 4; // desenha em alta resolução e reduz, para letras mais limpas
+  const SCALE = 8; // desenha em alta resolução e reduz, para letras mais limpas
   const H = TEXT_ROWS * SCALE;
-  textCtx.font = `900 ${H}px ${FONT}`;
-  const probe = textCtx.measureText('ÁÉÇgjpqy|');
-  const fit = H / (probe.actualBoundingBoxAscent + probe.actualBoundingBoxDescent);
-  const fontPx = Math.floor(H * fit * 0.98);
-  textCtx.font = `900 ${fontPx}px ${FONT}`;
+  // tamanho da letra tal que a altura do "H" seja exatamente CAP_ROWS LEDs
+  textCtx.font = `800 100px ${FONT}`;
+  const capRef = textCtx.measureText('H').actualBoundingBoxAscent || 72;
+  const fontPx = (CAP_ROWS * SCALE) * 100 / capRef;
+  textCtx.font = `800 ${fontPx}px ${FONT}`;
   const m = textCtx.measureText(text);
-  const ascent = probe.actualBoundingBoxAscent * fit;
-  const wCols = Math.max(1, Math.ceil(m.width / SCALE) + 1);
+  const wCols = Math.max(1, Math.ceil(m.width / SCALE) + 2);
 
   textCanvas.width = wCols * SCALE;
   textCanvas.height = H;
-  textCtx.font = `900 ${fontPx}px ${FONT}`;
+  textCtx.font = `800 ${fontPx}px ${FONT}`;
   textCtx.fillStyle = '#fff';
   textCtx.textBaseline = 'alphabetic';
-  textCtx.fillText(text, 0, ascent + (H - (probe.actualBoundingBoxAscent + probe.actualBoundingBoxDescent) * fit) / 2);
+  textCtx.fillText(text, SCALE, (TOP_ROWS + CAP_ROWS) * SCALE);
 
   const data = textCtx.getImageData(0, 0, textCanvas.width, H).data;
   const bits = new Uint8Array(wCols * TEXT_ROWS);
@@ -57,7 +59,7 @@ function buildBitmap(text) {
         const row = (r * SCALE + y) * textCanvas.width;
         for (let x = 0; x < SCALE; x++) sum += data[(row + c * SCALE + x) * 4 + 3];
       }
-      bits[r * wCols + c] = sum / (SCALE * SCALE) > 96 ? 1 : 0;
+      bits[r * wCols + c] = sum / (SCALE * SCALE) > 110 ? 1 : 0;
     }
   }
   // corta colunas vazias no fim

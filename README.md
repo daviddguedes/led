@@ -8,7 +8,7 @@ telemóvel vira um painel de LEDs com o texto a correr em loop, em modo paisagem
 ## Como funciona
 
 - App estático, sem build: `index.html`, `style.css`, `app.js`.
-- O texto é desenhado num canvas escondido e convertido numa grelha de 16 linhas
+- O texto é desenhado num canvas escondido e convertido numa grelha de 23 linhas (15 para as maiúsculas, o resto para acentos e Ç)
   de LEDs (aceita acentos e emojis). Cada LED aceso é um sprite com brilho.
 - **Tamanho da fonte** muda a altura do texto no ecrã (os LEDs ficam maiores ou
   menores, como num painel real). **Velocidade** muda as colunas por segundo.
