@@ -1,10 +1,6 @@
 'use strict';
-/* Painel LED — escreve um texto e mostra-o como um painel de LEDs a correr em loop. */
+/* Painel LED — escreve um texto e mostra-o a brilhar, a correr em loop, em ecrã inteiro. */
 
-const CAP_ROWS = 15;           // altura das maiúsculas, em LEDs
-const TOP_ROWS = 4;            // espaço para acentos (Á, Ê…)
-const BOTTOM_ROWS = 4;         // espaço para Ç, g, j, p, q, y
-const TEXT_ROWS = TOP_ROWS + CAP_ROWS + BOTTOM_ROWS;
 const STORE_KEY = 'led-panel-settings';
 const RAINBOW_STEPS = 36;
 
@@ -26,117 +22,28 @@ function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
 }
 
-/* ---------- Texto -> bitmap de LEDs ---------- */
+/* ---------- Painel ---------- */
 
-const FONT = '"Arial Black", "Helvetica Neue", Arial, system-ui, sans-serif';
-const textCanvas = document.createElement('canvas');
-const textCtx = textCanvas.getContext('2d', { willReadFrequently: true });
-
-function buildBitmap(text) {
-  const SCALE = 8; // desenha em alta resolução e reduz, para letras mais limpas
-  const H = TEXT_ROWS * SCALE;
-  // tamanho da letra tal que a altura do "H" seja exatamente CAP_ROWS LEDs
-  textCtx.font = `800 100px ${FONT}`;
-  const capRef = textCtx.measureText('H').actualBoundingBoxAscent || 72;
-  const fontPx = (CAP_ROWS * SCALE) * 100 / capRef;
-  textCtx.font = `800 ${fontPx}px ${FONT}`;
-  const m = textCtx.measureText(text);
-  const wCols = Math.max(1, Math.ceil(m.width / SCALE) + 2);
-
-  textCanvas.width = wCols * SCALE;
-  textCanvas.height = H;
-  textCtx.font = `800 ${fontPx}px ${FONT}`;
-  textCtx.fillStyle = '#fff';
-  textCtx.textBaseline = 'alphabetic';
-  textCtx.fillText(text, SCALE, (TOP_ROWS + CAP_ROWS) * SCALE);
-
-  const data = textCtx.getImageData(0, 0, textCanvas.width, H).data;
-  const bits = new Uint8Array(wCols * TEXT_ROWS);
-  for (let r = 0; r < TEXT_ROWS; r++) {
-    for (let c = 0; c < wCols; c++) {
-      let sum = 0;
-      for (let y = 0; y < SCALE; y++) {
-        const row = (r * SCALE + y) * textCanvas.width;
-        for (let x = 0; x < SCALE; x++) sum += data[(row + c * SCALE + x) * 4 + 3];
-      }
-      bits[r * wCols + c] = sum / (SCALE * SCALE) > 110 ? 1 : 0;
-    }
-  }
-  // Letras redondas (O, C, S, G…) passam um pouco acima e abaixo da linha das
-  // maiúsculas. Em alguns ecrãs (iPhone) isso acende um LED solto em cima e em
-  // baixo, e o C parece um Ç. Apaga esses LEDs, mas mantém acentos e cedilhas,
-  // que continuam para lá dessa linha.
-  const capTop = TOP_ROWS, base = TOP_ROWS + CAP_ROWS;
-  const near = (r, c) => {
-    for (let d = -1; d <= 1; d++) {
-      const cc = c + d;
-      if (cc >= 0 && cc < wCols && bits[r * wCols + cc]) return true;
-    }
-    return false;
-  };
-  for (let c = 0; c < wCols; c++) {
-    if (bits[(capTop - 1) * wCols + c] && !near(capTop - 2, c)) bits[(capTop - 1) * wCols + c] = 0;
-    if (bits[base * wCols + c] && !near(base + 1, c)) bits[base * wCols + c] = 0;
-  }
-
-  // corta colunas vazias no fim
-  let last = wCols - 1;
-  outer: for (; last > 0; last--) for (let r = 0; r < TEXT_ROWS; r++) if (bits[r * wCols + last]) break outer;
-  const width = last + 1;
-  const trimmed = new Uint8Array(width * TEXT_ROWS);
-  for (let r = 0; r < TEXT_ROWS; r++) trimmed.set(bits.subarray(r * wCols, r * wCols + width), r * width);
-  return { bits: trimmed, width };
-}
-
-/* ---------- Sprites dos LEDs ---------- */
-
-const spriteCache = new Map();
-function ledSprite(color, px) {
-  const key = color + '|' + px;
-  if (spriteCache.has(key)) return spriteCache.get(key);
-  const size = Math.ceil(px * 2);
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d');
-  const mid = size / 2, r = px * 0.42;
-  const glow = g.createRadialGradient(mid, mid, r * 0.4, mid, mid, px);
-  glow.addColorStop(0, hexA(color, 0.55));
-  glow.addColorStop(1, hexA(color, 0));
-  g.fillStyle = glow;
-  g.fillRect(0, 0, size, size);
-  const core = g.createRadialGradient(mid - r * 0.25, mid - r * 0.25, 0, mid, mid, r);
-  core.addColorStop(0, '#ffffff');
-  core.addColorStop(0.35, color);
-  core.addColorStop(1, color);
-  g.fillStyle = core;
-  g.beginPath(); g.arc(mid, mid, r, 0, Math.PI * 2); g.fill();
-  if (spriteCache.size > 200) spriteCache.clear();
-  spriteCache.set(key, c);
-  return c;
-}
+const FONT = 'system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif';
+const WEIGHT = 800;
+const measureCtx = document.createElement('canvas').getContext('2d');
 
 function hexA(color, a) {
-  if (color.startsWith('hsl')) return color.replace('hsl(', 'hsla(').replace(')', `,${a})`);
   const n = parseInt(color.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }
-
-const rainbowColors = Array.from({ length: RAINBOW_STEPS }, (_, i) => `hsl(${Math.round(i * 360 / RAINBOW_STEPS)},100%,55%)`);
-
-/* ---------- Painel ---------- */
 
 class Panel {
   constructor(canvas, { allowRotate }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.allowRotate = allowRotate;
-    this.bg = document.createElement('canvas');
-    this.bitmap = null;
+    this.text = '';
     this.pos = 0;
     this.layoutKey = '';
   }
 
-  setBitmap(bm) { this.bitmap = bm; this.pos = 0; }
+  setText(t) { this.text = t; this.pos = 0; this.layoutKey = ''; }
 
   layout() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -144,72 +51,58 @@ class Panel {
     if (!cssW || !cssH) return false;
     const rotate = this.allowRotate && cssH > cssW;
     const W = rotate ? cssH : cssW, H = rotate ? cssW : cssH;
-    const key = [cssW, cssH, dpr, settings.size, settings.color].join('|');
+    const key = [cssW, cssH, dpr, settings.size, this.text].join('|');
     if (key === this.layoutKey) return true;
     this.layoutKey = key;
-
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
-    const frac = 0.28 + 0.72 * (settings.size - 1) / 9; // altura do texto / altura do ecrã
-    const pitch = (H * frac) / TEXT_ROWS;
-    const rows = Math.max(TEXT_ROWS, Math.floor(H / pitch));
-    const cols = Math.ceil(W / pitch);
-    Object.assign(this, {
-      dpr, rotate, W, H, pitch, rows, cols,
-      offX: (W - cols * pitch) / 2 + pitch / 2,
-      offY: (H - rows * pitch) / 2 + pitch / 2,
-      textRow: Math.floor((rows - TEXT_ROWS) / 2),
-    });
 
-    // fundo com os LEDs apagados
-    const bg = this.bg;
-    bg.width = Math.round(W * dpr); bg.height = Math.round(H * dpr);
-    const g = bg.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    const tint = settings.color === 'rainbow' ? '#ffffff' : settings.color;
-    g.fillStyle = hexA(tint, 0.09);
-    const r = pitch * 0.4;
-    g.beginPath();
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const cx = this.offX + x * pitch, cy = this.offY + y * pitch;
-      g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, Math.PI * 2);
-    }
-    g.fill();
+    // altura das maiúsculas: de 20% a 70% do ecrã (sobra espaço para acentos e Ç/g/j)
+    const capH = H * (0.2 + 0.5 * (settings.size - 1) / 9);
+    measureCtx.font = `${WEIGHT} 100px ${FONT}`;
+    const capRef = measureCtx.measureText('H').actualBoundingBoxAscent || 72;
+    const fontPx = capH * 100 / capRef;
+    const font = `${WEIGHT} ${fontPx}px ${FONT}`;
+    measureCtx.font = font;
+    const textW = measureCtx.measureText(this.text).width;
+    Object.assign(this, { dpr, rotate, W, H, fontPx, font, textW, baseline: (H + capH) / 2 });
     return true;
   }
 
   draw(dt, time) {
-    if (!this.bitmap || !this.layout()) return;
-    const { ctx, dpr, pitch, cols, bitmap } = this;
-    const colsPerSec = 6 + (settings.speed - 1) * 5;
-    const loop = bitmap.width + cols;
-    this.pos = (this.pos + dt * colsPerSec) % loop;
-    const step = Math.floor(this.pos);
+    if (!this.layout()) return;
+    const { ctx, dpr, W, fontPx, textW } = this;
+    const pxPerSec = fontPx * (0.35 + (settings.speed - 1) * 0.3);
+    const loop = W + textW;
+    this.pos = (this.pos + dt * pxPerSec) % loop;
+    const x = W - this.pos;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.rotate) ctx.setTransform(0, dpr, -dpr, 0, this.canvas.width, 0);
     else ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.drawImage(this.bg, 0, 0, this.W, this.H);
 
-    const spritePx = pitch * dpr;
-    const rainbow = settings.color === 'rainbow';
-    const solid = rainbow ? null : ledSprite(settings.color, spritePx);
-    const half = pitch; // o sprite tem 2x o pitch
-    const bw = bitmap.width, bits = bitmap.bits;
-    for (let x = 0; x < cols; x++) {
-      const tx = ((x + step) % loop) - cols;
-      if (tx < 0 || tx >= bw) continue;
-      const sprite = solid || ledSprite(rainbowColors[(Math.floor(x * 1.5 + time * 18) % RAINBOW_STEPS + RAINBOW_STEPS) % RAINBOW_STEPS], spritePx);
-      const cx = this.offX + x * pitch - half;
-      for (let r = 0; r < TEXT_ROWS; r++) {
-        if (!bits[r * bw + tx]) continue;
-        const cy = this.offY + (this.textRow + r) * pitch - half;
-        ctx.drawImage(sprite, cx, cy, pitch * 2, pitch * 2);
-      }
+    let fill, glow;
+    if (settings.color === 'rainbow') {
+      const g = ctx.createLinearGradient(x, 0, x + Math.max(W, textW), 0);
+      const shift = (time * 60) % 360;
+      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(shift + i * 60) % 360},100%,60%)`);
+      fill = g; glow = 'rgba(255,255,255,0.45)';
+    } else {
+      fill = settings.color; glow = hexA(settings.color, 0.85);
     }
+    ctx.font = this.font;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = fill;
+    // brilho à volta das letras
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = fontPx * 0.18 * dpr;
+    ctx.fillText(this.text, x, this.baseline);
+    // letras por cima, mais nítidas, com o centro mais claro
+    ctx.shadowBlur = fontPx * 0.05 * dpr;
+    ctx.fillText(this.text, x, this.baseline);
+    ctx.shadowBlur = 0;
   }
 }
 
@@ -227,9 +120,9 @@ function displayText() {
 }
 
 function refreshText() {
-  const bm = buildBitmap(displayText());
-  preview.setBitmap(bm);
-  panel.setBitmap(bm);
+  const t = displayText();
+  preview.setText(t);
+  panel.setText(t);
 }
 
 function refreshLabels() {

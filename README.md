@@ -1,17 +1,17 @@
 # Painel LED
 
 Escreva um texto, escolha a velocidade, o tamanho da fonte e a cor, e o ecrã do
-telemóvel vira um painel de LEDs com o texto a correr em loop, em modo paisagem.
+telemóvel vira um painel luminoso com o texto a correr em loop, em modo paisagem.
 
 **Online:** https://daviddguedes.github.io/led/
 
 ## Como funciona
 
 - App estático, sem build: `index.html`, `style.css`, `app.js`.
-- O texto é desenhado num canvas escondido e convertido numa grelha de 23 linhas (15 para as maiúsculas, o resto para acentos e Ç)
-  de LEDs (aceita acentos e emojis). Cada LED aceso é um sprite com brilho.
-- **Tamanho da fonte** muda a altura do texto no ecrã (os LEDs ficam maiores ou
-  menores, como num painel real). **Velocidade** muda as colunas por segundo.
+- O texto usa a fonte normal do sistema (aceita acentos e emojis), com brilho na
+  cor escolhida, e desliza de forma contínua da direita para a esquerda.
+- **Tamanho da fonte** muda a altura do texto no ecrã. **Velocidade** muda a
+  rapidez com que o texto passa.
 - Ao tocar em *Mostrar no ecrã*, o app pede ecrã inteiro, bloqueia em paisagem
   (Android/Chrome) e mantém o ecrã ligado. Onde não dá para bloquear (iPhone),
   o painel roda sozinho quando o telemóvel está em retrato: basta virar o telemóvel.
