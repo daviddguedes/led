@@ -62,6 +62,23 @@ function buildBitmap(text) {
       bits[r * wCols + c] = sum / (SCALE * SCALE) > 110 ? 1 : 0;
     }
   }
+  // Letras redondas (O, C, S, G…) passam um pouco acima e abaixo da linha das
+  // maiúsculas. Em alguns ecrãs (iPhone) isso acende um LED solto em cima e em
+  // baixo, e o C parece um Ç. Apaga esses LEDs, mas mantém acentos e cedilhas,
+  // que continuam para lá dessa linha.
+  const capTop = TOP_ROWS, base = TOP_ROWS + CAP_ROWS;
+  const near = (r, c) => {
+    for (let d = -1; d <= 1; d++) {
+      const cc = c + d;
+      if (cc >= 0 && cc < wCols && bits[r * wCols + cc]) return true;
+    }
+    return false;
+  };
+  for (let c = 0; c < wCols; c++) {
+    if (bits[(capTop - 1) * wCols + c] && !near(capTop - 2, c)) bits[(capTop - 1) * wCols + c] = 0;
+    if (bits[base * wCols + c] && !near(base + 1, c)) bits[base * wCols + c] = 0;
+  }
+
   // corta colunas vazias no fim
   let last = wCols - 1;
   outer: for (; last > 0; last--) for (let r = 0; r < TEXT_ROWS; r++) if (bits[r * wCols + last]) break outer;
